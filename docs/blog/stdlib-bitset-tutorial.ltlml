@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>stdlib-bitset-tutorial</title>
+  <link rel="stylesheet" href="../ltlml.css">
+</head>
+<body>
+  <nav class="ltlml-nav">
+    <span class="nav-brand">LATERALUS</span>
+    <a href="../index.ltlml">Home</a>
+    <a href="../tutorial.ltlml">Tutorial</a>
+    <a href="../cookbook.ltlml">Cookbook</a>
+    <a href="../language-spec.ltlml">Spec</a>
+    <a href="../quick-reference.ltlml">Quick Ref</a>
+    <a href="../architecture.ltlml">Architecture</a>
+  </nav>
+  <div id="ltlml-render" class="ltlml-document"></div>
+  <script id="ltlml-source" type="text/ltlml">
+---
+title: "stdlib-bitset-tutorial"
+author: finneh4249
+date: 2026-12-13
+abstract: Fixed-size bitsets in Lateralus — construction, core operations, set algebra, and pinned test vectors from stdlib/bitset.ltl.
+
+# Working with stdlib.bitset
+
+`stdlib/bitset.ltl` provides fixed-size bitsets over integers 0..capacity-1 — efficient set membership and set algebra for flags, permission masks, and sparse sets. Storage is `[capacity, word0, word1, ...]` using 32-bit words; the API is flat functions over lists, in the same style as the spiral-wave stdlib tests.
+
+import bitset
+
+fn main() {
+    let bs = from_list(64, [1, 3, 40])
+    println(test(bs, 3))
+    println(count(bs))
+    println(to_list(bs))
+}
+
+main()
+
+# Construction
+
+new(64)                    // capacity 64, all zero
+from_list(64, [1, 3, 40])  // bits {1, 3, 40} set
+
+# Core operations
+
+set(bs, 2)                 // returns updated bitset with bit 2 set
+clear(bs, 3)               // returns updated bitset with bit 3 cleared
+toggle(bs, 3)              // flips bit 3
+test(bs, 3)                => true
+capacity(bs)               => 64
+count(bs)                  => 3
+is_empty(new(8))           => true
+to_list(bs)                => [1, 3, 40]
+
+Out-of-range positions are ignored: set with pos < 0 or pos >= capacity returns the bitset unchanged.
+
+# Set algebra
+
+Capacity rules differ per operation — worth knowing before use:
+
+union(a, b)                capacity = max(a, b)    // {1,3} ∪ {3,4} -> {1,3,4}
+intersection(a, b)         capacity = min(a, b)    // {1,3,40} ∩ {3,40,41} -> {3,40}
+difference(a, b)           capacity = a            // {1,3,40} - {3} -> {1,40}
+symmetric_difference(a, b) capacity = max(a, b)    // {1,3} △ {3,4} -> {1,4}
+is_subset(a, b)            true when every set bit of a is in b
+
+# String forms
+
+to_binary_string(from_list(8, [1, 3])) => "00001010"
+
+The binary string is MSB-first with length equal to capacity. `to_string` renders as "Bitset([...])" via the position list.
+
+# Pinned test vectors
+
+tests/stdlib_bitset_tutorial.ltl pins: membership (test 3 true / 2 false on {1,3,40}), popcount 3, capacity 64, set-then-subset, clear, toggle round-trip, union/intersection/difference/symmetric-difference, is_empty, the binary string above, and out-of-range no-ops.
+
+# Backend note (lateralus-lang 3.2.0)
+
+`lateralus check stdlib/bitset.ltl` passes. Execution on the Python backend currently fails in `new`: `(capacity + 31) / 32` transpiles to float division, which `range()` rejects — the module assumes C integer-division semantics (same limitation class as the stdlib.fmt tutorial, PR #1864). Vectors here pin the source semantics for the repo harness to confirm.
+
+  </script>
+</body>
+</html>
